@@ -4,3 +4,4 @@ playwright>=1.45
 pytest-html>=4.1
 requests>=2.31
 pillow>=10
+axe-playwright-python>=0.1.4

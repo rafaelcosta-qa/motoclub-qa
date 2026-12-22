@@ -111,6 +111,29 @@ credencial, mais normalização do e-mail antes do login.
 
 ---
 
+## 7. Cinco clubes no meio do oceano — e o teste que viu, mas ninguém leu
+
+**Sintoma.** Brasões de moto clubes boiando no Atlântico, no mapa público. O de Manaus estava na Venezuela, a 1.353 km de casa.
+
+**Investigação.** Em vez de corrigir os que apareciam na tela, comparei **todas** as coordenadas do banco com a cidade que
+cada cadastro informa (municípios do IBGE). Apareceram 5 clubes no mar ou fora do país e mais 4 cadastros na cidade errada. O registro
+de auditoria fechou o diagnóstico: posições gravadas com 1 segundo de diferença entre elas.
+
+**Causa raiz.** O mapa do painel administrativo salvava a posição no instante em que o pino era solto. Quem arrastava o mapa e
+pegava um pino sem querer movia um clube por mil quilômetros, sem perceber e sem confirmação.
+
+**Correção.** Soltar o pino agora pergunta "Mover X por 1.176 km? Ainda não foi salvo", com desfazer.
+
+**O que a suíte fez de errado.** Duas coisas, e valem mais que o bug:
+1. O teste perguntava "está dentro do Brasil?" usando um retângulo em volta do país. **Metade do retângulo é oceano.** Dos 5
+   clubes, ele acusou 1. Agora pergunta "está perto da própria cidade?".
+2. Esse 1 ficou vermelho no CI por **semanas**, junto com outro teste que reprovava por uma regra rígida demais (clube sem
+   endereço cai no centro da cidade, e isso é legítimo). Alarme que toca sempre vira ruído.
+
+**Lição.** Um CI vermelho que ninguém lê é igual a não ter teste. Falso positivo não é incômodo, é defeito.
+
+---
+
 ## Técnica que atravessa vários casos: testar com sessão real, nunca com a chave de serviço
 
 Em várias telas, o usuário clicava em salvar, via "SALVO!", e nada era gravado. O banco devolvia sucesso com
@@ -123,9 +146,10 @@ e apaga tudo no fim.
 
 ---
 
-## Achados desta suíte (28/10/2026)
+## Achados desta suíte
 
-Na primeira execução contra produção, a suíte encontrou 4 problemas que ninguém tinha relatado. Ficam marcados como
+Na primeira execução contra produção (28/10/2026), a suíte encontrou 4 problemas que ninguém tinha relatado (A1 a A4). As
+jornadas e as verificações de acessibilidade e peso, de 22/12/2026, trouxeram os demais. Ficam marcados como
 `xfail` com motivo: o CI continua verde, o problema fica documentado, e quando for corrigido o teste avisa para
 tirar a marca.
 
@@ -135,6 +159,17 @@ tirar a marca.
 | A2 | Evento sem foto: as meta tags declaram `image/jpeg`, o servidor entrega PNG | `test_share_preview.py` |
 | A3 | Oficinas e postos de uma importação regional caíram todos na mesma coordenada (centro da cidade): 7 e 9 pinos empilhados | `test_map_api.py` |
 | A4 | Home e Notícias disparam erro de hidratação do React (#418) de forma **intermitente** | `test_public_pages.py` |
+| A5 | Texto pequeno no laranja da marca sem contraste suficiente (WCAG AA) | `test_accessibility.py` |
+| A6 | Pinos do mapa sem nome para leitor de tela | `test_accessibility.py` |
+| A7 | Brasões e flyers servidos no tamanho original: a lista de clubes baixa **47 MB** no celular, um único brasão tem 4,9 MB | `test_performance.py` |
+| A8 | Com o banco fora do ar, o mapa diz "Nenhum ponto no mapa ainda" em vez de avisar que não carregou | `test_flow_map.py` |
+
+Corrigido no mesmo dia: o botão de mostrar a senha, no login, não tinha nome para leitor de tela (crítico no axe-core).
+
+**O A7 apareceu disfarçado de teste instável.** Um clique em cada oito num evento não abria a página: ficava em "Carregando...".
+A saída fácil era aumentar o tempo de espera. Registrando as requisições, a causa apareceu: os dados chegavam em 0,2 s, mas o JavaScript
+da página seguinte esperava na fila, atrás de dezenas de imagens. O teste não era instável; o site era lento para quem toca
+rápido. As jornadas passaram a trocar imagem por um pixel, e o peso ganhou um teste próprio, com limite de 3 MB.
 
 **O A4 enganou uma vez — e a lição ficou.** Ele foi marcado como `xfail(strict=True)`. Horas depois a home passou a
 abrir sem erro, o teste saiu como XPASS e eu tirei a marca achando que o problema tinha sido resolvido por uma mudança

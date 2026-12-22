@@ -14,8 +14,17 @@ concurrency:
 
 jobs:
   test:
+    name: ${{ matrix.suite.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false  # uma categoria vermelha não esconde o resultado das outras
+      matrix:
+        suite:
+          - { name: contrato-e-seguranca, marks: "api" }
+          - { name: smoke, marks: "smoke" }
+          - { name: jornadas, marks: "flow" }
+          - { name: acessibilidade-e-peso, marks: "a11y or perf" }
     steps:
       - uses: actions/checkout@v4
 
@@ -30,13 +39,13 @@ jobs:
           playwright install --with-deps chromium
 
       - name: Testes
-        run: pytest --html=report/index.html --self-contained-html
+        run: pytest -m "${{ matrix.suite.marks }}" --html=report/index.html --self-contained-html
 
       - name: Relatório
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: relatorio-qa
+          name: relatorio-${{ matrix.suite.name }}
           path: |
             report/
             test-results/

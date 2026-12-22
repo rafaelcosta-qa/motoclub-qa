@@ -10,14 +10,17 @@ from collections import Counter
 
 import pytest
 
+from support.geo import city_center, distance_km
 from support.http import get
 
 pytestmark = pytest.mark.api
 
-# Brasil com folga (inclui ilhas oceânicas)
-BR_LAT, BR_LNG = (-34.5, 6.0), (-75.0, -28.0)
-BR_UFS = {"AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI",
-          "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"}  # clube/sede fora do Brasil existe e é legítimo
+MAX_KM_FROM_CITY = 100  # folga para município enorme e zona rural; o maior erro real que passou daqui foi de 1.353 km
+MIN_MATCHED_CITIES = 0.9  # se poucas cidades casarem com a lista do IBGE, o teste passaria sem ter olhado nada
+
+# Camadas em que dividir o mesmo ponto é legítimo: sedes no mesmo endereço, e clube/evento que só informou a cidade
+# (o pino vai para o centro dela, e o mapa abre os pinos em círculo). Comércio com endereço não tem essa desculpa.
+CITY_LEVEL_LAYERS = {"sedes", "clubes", "eventos"}
 MAX_SAME_SPOT = 3  # mais que isso no mesmo ponto exato, numa camada, é geocodificação caindo no centro da cidade
 
 # Pilhas já conhecidas e reportadas (docs/estudos-de-caso.md, achado A3). Pilha NOVA reprova; se as conhecidas
@@ -57,23 +60,34 @@ def test_every_point_has_valid_coordinates(layers):
     assert not bad, "\n".join(bad[:20])
 
 
-def test_brazilian_points_are_inside_brazil(layers):
-    """Se o estado é brasileiro, o pino tem que estar no Brasil (lat/lng trocados caem no oceano ou na África)."""
-    bad = []
+def test_every_pin_is_near_its_own_city(layers):
+    """O pino tem que estar perto da cidade que o próprio cadastro informa.
+
+    A versão anterior só perguntava "está dentro do Brasil?", com um retângulo em volta do país. Metade desse
+    retângulo é oceano: 5 clubes ficaram no Atlântico e na Venezuela e o teste só acusou 1 (caso 7).
+    """
+    far, matched, total = [], 0, 0
     for layer, items in layers.items():
         for item in items:
-            state = item.get("state") or ""
-            lat, lng = item.get("lat"), item.get("lng")
-            if state.upper() in BR_UFS and isinstance(lat, (int, float)) and isinstance(lng, (int, float)):
-                if not (BR_LAT[0] <= lat <= BR_LAT[1] and BR_LNG[0] <= lng <= BR_LNG[1]):
-                    bad.append(f"{layer}/{item.get('id')} ({item.get('city')}/{state}): ({lat}, {lng})")
-    assert not bad, "pinos fora do Brasil:\n" + "\n".join(bad[:20])
+            if not item.get("city"):
+                continue
+            total += 1
+            center = city_center(item["city"], item.get("state"))
+            if center is None:  # fora do Brasil, ou cidade escrita de um jeito que o IBGE não reconhece
+                continue
+            matched += 1
+            km = distance_km(center, (item["lat"], item["lng"]))
+            if km > MAX_KM_FROM_CITY:
+                name = item.get("name") or item.get("title")
+                far.append(f"{layer}: {name} — {km:.0f} km de {item['city']}/{item['state']}")
+    assert total and matched / total >= MIN_MATCHED_CITIES, f"só {matched} de {total} cidades reconhecidas"
+    assert not far, "pinos longe da própria cidade:\n" + "\n".join(far[:20])
 
 
 def test_no_pin_stacks_from_city_level_geocoding(layers):
     stacks: dict[tuple, int] = {}
     for layer, items in layers.items():
-        if layer == "sedes":  # várias sedes podem dividir o mesmo endereço de propósito
+        if layer in CITY_LEVEL_LAYERS:
             continue
         spots = Counter((round(i["lat"], 5), round(i["lng"], 5)) for i in items
                         if isinstance(i.get("lat"), (int, float)) and isinstance(i.get("lng"), (int, float)))

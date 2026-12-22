@@ -6,7 +6,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from support.http import sample
-from support.ui import assert_no_horizontal_scroll, open_page, wait_hydrated
+from support.ui import assert_no_horizontal_scroll, open_page, wait_settled
 
 pytestmark = pytest.mark.smoke
 
@@ -30,7 +30,7 @@ DETAIL_SECTIONS = ["/eventos", "/clubes", "/bandas", "/bares", "/oficinas", "/lo
 @pytest.mark.parametrize("path", STATIC)
 def test_static_public_page(page: Page, path: str):
     open_page(page, path)
-    wait_hydrated(page)
+    wait_settled(page)
     assert "motoclub" in page.title().lower(), f"{path}: título sem a marca ({page.title()!r})"
     assert_no_horizontal_scroll(page, path)
 
@@ -42,7 +42,7 @@ def test_detail_page_from_sitemap(page: Page, section: str):
         pytest.skip(f"sitemap sem páginas em {section}")
     path = paths[0]
     open_page(page, path)
-    wait_hydrated(page)
+    wait_settled(page)
     expect(page.locator("h1").first).to_be_visible()
     assert_no_horizontal_scroll(page, path)
 

@@ -2,16 +2,21 @@
 
 - Celular primeiro: todo teste de tela roda em 375x812 com toque — a maioria dos motociclistas acessa pelo celular.
 - Erro de JavaScript não tratado na página (pageerror) reprova o teste, mesmo que a tela "pareça" certa.
-- Só leitura: nada aqui grava no banco, então a suíte pode rodar contra produção.
+- Só leitura por construção: toda escrita é interceptada no navegador (support/readonly.py), então a suíte pode rodar
+  contra produção sem somar visita, criar registro ou disparar notificação.
 """
 from __future__ import annotations
 
 import re
 
 import pytest
-from playwright.sync_api import Page
+from playwright.sync_api import BrowserContext, Page, expect
 
 from support.env import settings
+from support.network import light_images
+from support.readonly import WriteGuard
+
+expect.set_options(timeout=10_000)
 
 MOBILE = {"viewport": {"width": 375, "height": 812}, "is_mobile": True, "has_touch": True, "device_scale_factor": 2}
 
@@ -26,6 +31,9 @@ IGNORED_PAGE_ERRORS = [
 
 def pytest_configure(config):
     for m in (
+        "flow: jornadas de ponta a ponta do visitante, com Page Objects",
+        "perf: orçamento de peso das páginas no celular",
+        "a11y: acessibilidade automática (axe-core, WCAG 2 A/AA)",
         "smoke: páginas públicas abrem sem erro, no celular",
         "share: preview de link (og:image) que o WhatsApp monta",
         "security: controle de acesso visto de fora, sem login",
@@ -47,13 +55,23 @@ def base_url(cfg):
 @pytest.fixture(scope="session")
 def browser_context_args(browser_context_args, base_url, cfg):
     return {**browser_context_args, **MOBILE, "base_url": base_url, "user_agent": cfg.user_agent,
-            "locale": "pt-BR", "timezone_id": "America/Sao_Paulo"}
+            "locale": "pt-BR", "timezone_id": "America/Sao_Paulo",
+            "service_workers": "block"}  # service worker faria requisições por fora da trava de escrita
 
 
 @pytest.fixture
-def page(page: Page, request):
+def write_guard(context: BrowserContext) -> WriteGuard:
+    guard = WriteGuard()
+    guard.install(context)
+    return guard
+
+
+@pytest.fixture
+def page(write_guard: WriteGuard, page: Page, request):
     """O `page` do pytest-playwright + timeouts folgados + coleta de erro de JavaScript (checado no fim do teste)."""
-    page.set_default_timeout(30_000)
+    if request.node.get_closest_marker("flow"):
+        light_images(page.context)
+    page.set_default_timeout(15_000)
     page.set_default_navigation_timeout(60_000)
     request.node.js_errors = []
     page.on("pageerror", lambda e: request.node.js_errors.append(str(e)))
