@@ -51,7 +51,6 @@ def test_map_falls_back_to_the_database_when_the_api_fails(page: Page):
     assert mapa.layer_count("Clubes") > 0
 
 
-@pytest.mark.xfail(reason="achado A8: com o banco fora do ar o mapa diz que não há pontos", strict=True)
 def test_total_outage_is_explained_to_the_user(page: Page):
     """Caiu tudo: em vez de um mapa vazio que parece "não tem nada aqui", a tela diz que não carregou."""
     mapa = MapPage(page)

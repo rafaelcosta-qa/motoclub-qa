@@ -161,8 +161,8 @@ tirar a marca.
 | A4 | Home e Notícias disparam erro de hidratação do React (#418) de forma **intermitente** | `test_public_pages.py` |
 | A5 | Texto pequeno no laranja da marca sem contraste suficiente (WCAG AA) | `test_accessibility.py` |
 | A6 | Pinos do mapa sem nome para leitor de tela | `test_accessibility.py` |
-| A7 | Brasões e flyers servidos no tamanho original: a lista de clubes baixa **47 MB** no celular, um único brasão tem 4,9 MB | `test_performance.py` |
-| A8 | Com o banco fora do ar, o mapa diz "Nenhum ponto no mapa ainda" em vez de avisar que não carregou | `test_flow_map.py` |
+| A7 | ✅ **Corrigido em 22/12/2026.** Brasões e flyers servidos no tamanho original: a lista de clubes baixava **47 MB** no celular, hoje baixa 2,9 MB | `test_performance.py` |
+| A8 | ✅ **Corrigido em 22/12/2026.** Com o banco fora do ar, o mapa dizia "Nenhum ponto no mapa ainda" em vez de avisar que não carregou | `test_flow_map.py` |
 
 Corrigido no mesmo dia: o botão de mostrar a senha, no login, não tinha nome para leitor de tela (crítico no axe-core).
 
@@ -170,6 +170,10 @@ Corrigido no mesmo dia: o botão de mostrar a senha, no login, não tinha nome p
 A saída fácil era aumentar o tempo de espera. Registrando as requisições, a causa apareceu: os dados chegavam em 0,2 s, mas o JavaScript
 da página seguinte esperava na fila, atrás de dezenas de imagens. O teste não era instável; o site era lento para quem toca
 rápido. As jornadas passaram a trocar imagem por um pixel, e o peso ganhou um teste próprio, com limite de 3 MB.
+
+Medindo a correção apareceu a causa maior: imagem sem carregamento sob demanda vira pré-carga, e o link do menu traz junto a
+pré-carga da página de destino. Os 83 brasões da agenda baixavam em **qualquer** página do site. Com isso resolvido, o limite
+de 3 MB deixou de ser uma falha conhecida e passou a barrar a volta do problema.
 
 **O A4 enganou uma vez — e a lição ficou.** Ele foi marcado como `xfail(strict=True)`. Horas depois a home passou a
 abrir sem erro, o teste saiu como XPASS e eu tirei a marca achando que o problema tinha sido resolvido por uma mudança

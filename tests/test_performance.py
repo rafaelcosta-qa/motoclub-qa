@@ -16,7 +16,6 @@ pytestmark = pytest.mark.perf
 BUDGET_MB = 3.0
 
 
-@pytest.mark.xfail(reason="achado A7: brasões e flyers servidos no tamanho original", strict=True)
 @pytest.mark.parametrize("path", ["/eventos", "/clubes", "/noticias"])
 def test_image_weight_on_first_screen(page: Page, path: str):
     meter = ImageMeter(page)

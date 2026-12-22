@@ -31,6 +31,8 @@ def test_find_event_by_name_and_open_it(page: Page, api_events):
     expect(page).to_have_url(re.compile(r"[?&]q="))
     result = page.locator(f"main a[href^='/eventos/{slug}']").first
     expect(result).to_be_visible()
+    # O evento já podia estar na tela antes da busca: quem prova que filtrou é o contador mudar.
+    expect(events.counter).not_to_have_text(re.compile(rf"^{before} "))
     assert events.total() < before, "a busca não filtrou nada"
 
     result.click()
