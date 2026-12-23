@@ -158,7 +158,7 @@ tirar a marca.
 | A1 | Página de clube não declara `og:image`: o link vai pro WhatsApp sem imagem, mesmo quando o clube tem brasão | `test_share_preview.py` |
 | A2 | Evento sem foto: as meta tags declaram `image/jpeg`, o servidor entrega PNG | `test_share_preview.py` |
 | A3 | Oficinas e postos de uma importação regional caíram todos na mesma coordenada (centro da cidade): 7 e 9 pinos empilhados | `test_map_api.py` |
-| A4 | Home e Notícias disparam erro de hidratação do React (#418) de forma **intermitente** | `test_public_pages.py` |
+| A4 | Home e Notícias disparam erro de hidratação do React (#418) de forma **intermitente**. ✅ **Notícias corrigida em 22/12/2026**; a home segue em observação | `test_public_pages.py` |
 | A5 | Texto pequeno no laranja da marca sem contraste suficiente (WCAG AA) | `test_accessibility.py` |
 | A6 | Pinos do mapa sem nome para leitor de tela | `test_accessibility.py` |
 | A7 | ✅ **Corrigido em 22/12/2026.** Brasões e flyers servidos no tamanho original: a lista de clubes baixava **47 MB** no celular, hoje baixa 2,9 MB | `test_performance.py` |
@@ -186,3 +186,7 @@ depende de **quanto tempo** o HTML ficou em cache, por isso vai e volta.
 
 Ficou `xfail(strict=False)`: num bug intermitente, um teste que passa não prova correção. Só sai a marca depois de
 corrigir a causa e ver o teste passar em várias execuções seguidas.
+
+**Como o intermitente virou falha certa.** Em vez de esperar o cache envelhecer, o teste adianta o relógio do navegador em 3 e 30 horas.
+Notícias passou a falhar em **todas** as execuções, a causa ficou provada, e a correção também: o mesmo teste passou nas mesmas
+condições. A home passou limpa nesse teste, então o erro que já apareceu nela tem outra causa, e a marca continua lá.

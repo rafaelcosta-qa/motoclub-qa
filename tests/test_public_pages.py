@@ -2,6 +2,8 @@
 e sem rolar pro lado. As páginas de detalhe vêm do sitemap, então a suíte sempre testa conteúdo real."""
 from __future__ import annotations
 
+from datetime import datetime, timedelta
+
 import pytest
 from playwright.sync_api import Page, expect
 
@@ -17,7 +19,7 @@ HYDRATION = pytest.mark.xfail(reason="achado A4: erro de hidratação React #418
 STATIC = [
     pytest.param("/", marks=HYDRATION), "/eventos", "/eventos?view=lista", "/eventos?view=mes", "/clubes", "/motoclubes", "/mapa",
     "/voce-viu", "/reportar-roubo", "/ofertas", "/bandas", "/bares", "/oficinas", "/lojas", "/locutores",
-    "/servicos-evento", "/motociclistas", "/motos-a-venda", pytest.param("/noticias", marks=HYDRATION), "/memorial", "/ranking-de-km",
+    "/servicos-evento", "/motociclistas", "/motos-a-venda", "/noticias", "/memorial", "/ranking-de-km",
     "/para-clubes", "/termos-de-uso", "/politica-de-privacidade", "/enviar-flyer", "/login", "/cadastro",
     "/esqueci-senha",
 ]
@@ -25,6 +27,16 @@ STATIC = [
 # Seções do sitemap com página de detalhe
 DETAIL_SECTIONS = ["/eventos", "/clubes", "/bandas", "/bares", "/oficinas", "/lojas", "/servicos-evento",
                    "/noticias", "/motoclubes", "/viagem"]
+
+
+@pytest.mark.parametrize("hours", [3, 30])
+@pytest.mark.parametrize("path", ["/", "/noticias", "/eventos", "/clubes"])
+def test_page_from_old_cache_hydrates(page: Page, path: str, hours: int):
+    """HTML em cache é aberto horas depois de montado. Adiantar o relógio do navegador simula isso na hora: texto que
+    depende do "agora" (há 12min, hoje, ontem) diverge do servidor e o React acusa. O erro de JS reprova no conftest."""
+    page.clock.set_system_time(datetime.now() + timedelta(hours=hours))
+    open_page(page, path)
+    page.wait_for_timeout(1_500)
 
 
 @pytest.mark.parametrize("path", STATIC)
